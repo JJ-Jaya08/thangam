@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
@@ -44,44 +44,16 @@
 
     <main>
       <section class="hero" id="home">
-        <div class="container hero-grid">
-          <div class="hero-copy">
-            <img class="home-logo" src="assets/thangam-logo.png" alt="Thangam Photo Frames and Gifts logo" />
-            <p class="eyebrow">Photo Frames & Gifts</p>
-            <h1>Frames, gifts, and keepsakes for every occasion.</h1>
-            <p class="lead">
-              Explore the shop’s photo frames, personalized keepsakes, and gift ideas.
-              Find something for your home or choose a thoughtful gift for someone special.
-            </p>
-
-            <form class="hero-search-form" action="products.html" method="get">
-              <label class="sr-only" for="home-product-search">Search products</label>
-              <input
-                id="home-product-search"
-                type="search"
-                name="search"
-                placeholder="Search products, gifts, frames..."
-                aria-label="Search products"
-              />
-              <button type="submit" class="btn btn-primary">Search</button>
-            </form>
-
-            <div class="hero-actions">
-              <a href="products.html" class="btn btn-primary">Browse Products</a>
-              <a href="services.html" class="btn btn-secondary">Explore Services</a>
-            </div>
-          </div>
-        </div>
+        <img class="hero-image" src="assets/hero-background.gif" alt="" />
       </section>
 
       <section class="home-products" id="gift-collection" aria-label="Gift collection">
         <div class="container">
           <div class="home-products-heading">
             <div>
-              <p class="eyebrow">Thangam collection</p>
               <h2>Gifts for every kind of moment.</h2>
             </div>
-            <a href="products.html" class="text-link">View full catalogue</a>
+            <a href="products.html" class="text-link catalogue-button">View full catalogue</a>
           </div>
 
           <div class="home-products-tabs" role="tablist" aria-label="Gift collection views">
@@ -185,7 +157,12 @@
         <p>© <span id="year"></span> Thangam Photo Frames & Gifts. All rights reserved.</p>
       </div>
     </footer>
-
+    <a class="home-scroll-cue" id="homeScrollCue" href="#gift-collection" aria-label="Scroll down to explore gifts and products">
+      <svg class="home-scroll-cue-icon" viewBox="0 0 48 48" aria-hidden="true">
+        <path class="home-scroll-cue-chevron" d="m10 11 14 14 14-14" />
+        <path class="home-scroll-cue-chevron" d="m10 23 14 14 14-14" />
+      </svg>
+    </a>
     <button class="cart-floating-button" id="cartToggle" type="button" aria-controls="orderCart" aria-expanded="false">Cart <span id="cartCount" class="cart-count">0</span></button>
     <div class="cart-overlay" id="cartOverlay" hidden>
       <button class="cart-backdrop" type="button" data-close-cart aria-label="Close order cart"></button>
@@ -201,18 +178,31 @@
             <legend>Customer details</legend>
             <label>Customer name<input name="customerName" type="text" autocomplete="name" required /></label>
             <label>Mobile number<input name="customerMobile" type="tel" autocomplete="tel" minlength="8" maxlength="20" required /></label>
-            <label>Delivery address<textarea name="customerAddress" autocomplete="street-address" rows="2" required></textarea></label>
           </fieldset>
           <fieldset>
-            <legend>Booking and delivery</legend>
-            <label>Booking time<input name="bookingTime" type="datetime-local" /></label>
-            <label>Requested delivery time<input name="deliveryTime" type="datetime-local" /></label>
+            <legend>Delivery method</legend>
             <div class="order-choice-group">
-              <span>Delivery method</span>
-              <label><input name="deliveryMethod" type="radio" value="Bus / courier" /> Bus / courier</label>
+              <label><input name="deliveryMethod" type="radio" value="Bus" required /> Bus</label>
+              <label><input name="deliveryMethod" type="radio" value="Courier" /> Courier</label>
               <label><input name="deliveryMethod" type="radio" value="Shop pickup" checked /> Shop pickup</label>
-              <label><input name="deliveryMethod" type="radio" value="Home delivery" /> Home delivery</label>
             </div>
+          </fieldset>
+          <fieldset class="delivery-details" data-delivery-details="Bus" hidden disabled>
+            <legend>Bus destination</legend>
+            <label>Destination
+              <select name="busDestination" required>
+                <option value="" selected disabled>Destinations will be added soon</option>
+              </select>
+            </label>
+          </fieldset>
+          <fieldset class="delivery-details" data-delivery-details="Courier" hidden disabled>
+            <legend>Courier address</legend>
+            <label>Door no. / house no.<input name="addressDoor" type="text" autocomplete="address-line1" required /></label>
+            <label>Building name / street name<input name="addressStreet" type="text" autocomplete="address-line2" required /></label>
+            <label>Landmark (optional)<input name="addressLandmark" type="text" /></label>
+            <label>Area or locality<input name="addressLocality" type="text" autocomplete="address-level3" required /></label>
+            <label>City<input name="addressCity" type="text" autocomplete="address-level2" required /></label>
+            <label>Pin code<input name="addressPinCode" type="text" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{6}" minlength="6" maxlength="6" title="Enter a 6-digit pin code" required /></label>
           </fieldset>
           <fieldset>
             <legend>Payment</legend>

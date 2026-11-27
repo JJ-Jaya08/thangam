@@ -27,7 +27,7 @@
         <div class="container page-hero-inner">
           <p class="eyebrow">Product catalogue</p>
           <h1>Browse by product type.</h1>
-          <p>Explore Thangam’s product categories. Each item will have its own category-based serial number, with product details added as the catalogue is built.</p>
+          <p>Explore Thangam’s product categories, or configure a custom photo frame by size and thickness.</p>
         </div>
       </section>
 
@@ -50,8 +50,27 @@
               <div><span class="catalog-kicker">Category 01</span><h2 id="photo-frames-title">Photo Frames</h2></div>
               <p class="serial-format">Serial format <strong>PF-001</strong></p>
             </div>
-            <p class="catalog-description">Photo frames for portraits, special occasions, and favorite memories.</p>
-            <div class="catalog-empty"><span class="empty-code">PF</span><div><h3>Products will be listed here</h3><p>Product photos, sizes, materials, customization options, and prices can be added for each frame.</p></div></div>
+            <p class="catalog-description">Custom photo frames are available in sizes from 6 × 4 in to 24 × 48 in. Choose a size to see its available thicknesses and prices. Frame styles will be added in a later update.</p>
+            <div class="photo-frame-configurator" id="photoFrameConfigurator">
+              <h3>Build your photo frame</h3>
+              <div class="frame-option-grid">
+                <label class="frame-option" for="photoFrameSize">
+                  Frame size
+                  <select id="photoFrameSize" required>
+                    <option value="">Choose a size</option>
+                  </select>
+                </label>
+                <label class="frame-option" for="photoFrameThickness">
+                  Frame thickness
+                  <select id="photoFrameThickness" required disabled>
+                    <option value="">Choose a size first</option>
+                  </select>
+                </label>
+              </div>
+              <p class="frame-config-price" id="photoFramePrice" aria-live="polite">Choose a size and thickness to see the price.</p>
+              <button class="add-to-cart-button" id="addPhotoFrameToCart" type="button" disabled>Add selected frame to cart</button>
+              <p class="frame-config-note">Only the listed size and thickness combinations can be ordered.</p>
+            </div>
           </section>
 
           <section class="catalog-category" id="mug-prints" aria-labelledby="mug-prints-title">
@@ -228,18 +247,31 @@
             <legend>Customer details</legend>
             <label>Customer name<input name="customerName" type="text" autocomplete="name" required /></label>
             <label>Mobile number<input name="customerMobile" type="tel" autocomplete="tel" minlength="8" maxlength="20" required /></label>
-            <label>Delivery address<textarea name="customerAddress" autocomplete="street-address" rows="2" required></textarea></label>
           </fieldset>
           <fieldset>
-            <legend>Booking and delivery</legend>
-            <label>Booking time<input name="bookingTime" type="datetime-local" /></label>
-            <label>Requested delivery time<input name="deliveryTime" type="datetime-local" /></label>
+            <legend>Delivery method</legend>
             <div class="order-choice-group">
-              <span>Delivery method</span>
-              <label><input name="deliveryMethod" type="radio" value="Bus / courier" /> Bus / courier</label>
+              <label><input name="deliveryMethod" type="radio" value="Bus" required /> Bus</label>
+              <label><input name="deliveryMethod" type="radio" value="Courier" /> Courier</label>
               <label><input name="deliveryMethod" type="radio" value="Shop pickup" checked /> Shop pickup</label>
-              <label><input name="deliveryMethod" type="radio" value="Home delivery" /> Home delivery</label>
             </div>
+          </fieldset>
+          <fieldset class="delivery-details" data-delivery-details="Bus" hidden disabled>
+            <legend>Bus destination</legend>
+            <label>Destination
+              <select name="busDestination" required>
+                <option value="" selected disabled>Destinations will be added soon</option>
+              </select>
+            </label>
+          </fieldset>
+          <fieldset class="delivery-details" data-delivery-details="Courier" hidden disabled>
+            <legend>Courier address</legend>
+            <label>Door no. / house no.<input name="addressDoor" type="text" autocomplete="address-line1" required /></label>
+            <label>Building name / street name<input name="addressStreet" type="text" autocomplete="address-line2" required /></label>
+            <label>Landmark (optional)<input name="addressLandmark" type="text" /></label>
+            <label>Area or locality<input name="addressLocality" type="text" autocomplete="address-level3" required /></label>
+            <label>City<input name="addressCity" type="text" autocomplete="address-level2" required /></label>
+            <label>Pin code<input name="addressPinCode" type="text" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{6}" minlength="6" maxlength="6" title="Enter a 6-digit pin code" required /></label>
           </fieldset>
           <fieldset>
             <legend>Payment</legend>

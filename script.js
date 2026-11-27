@@ -6,6 +6,18 @@ if (yearNode) {
   yearNode.textContent = new Date().getFullYear();
 }
 
+const homeScrollCue = document.getElementById('homeScrollCue');
+if (homeScrollCue) {
+  const updateScrollCueVisibility = () => {
+    const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
+    homeScrollCue.hidden = scrollableHeight <= 0 || window.scrollY >= scrollableHeight - 24;
+  };
+
+  window.addEventListener('scroll', updateScrollCueVisibility, { passive: true });
+  window.addEventListener('resize', updateScrollCueVisibility);
+  updateScrollCueVisibility();
+}
+
 if (navToggle && mainNav) {
   navToggle.addEventListener('click', () => {
     const isOpen = mainNav.classList.toggle('open');
@@ -20,29 +32,29 @@ if (navToggle && mainNav) {
   });
 }
 
-const heroSearchForm = document.querySelector('.hero-search-form');
-if (heroSearchForm) {
-  heroSearchForm.addEventListener('submit', (event) => {
-    const input = heroSearchForm.querySelector('input[name="search"]');
-    const query = input ? input.value.trim() : '';
-
-    if (!query) {
-      event.preventDefault();
-      return;
-    }
-
-    const targetUrl = new URL('products.html', window.location.href);
-    targetUrl.searchParams.set('search', query);
-    window.location.href = targetUrl.toString();
-    event.preventDefault();
-  });
-}
-
 const parseProductPrice = (priceText) => {
   const numericPrice = String(priceText || '').replace(/[^\d.]/g, '');
   const price = Number(numericPrice);
   return numericPrice && Number.isFinite(price) ? price : null;
 };
+
+const photoFramePriceList = [
+  { size: '6x4', label: '6 × 4 in', prices: { '1': 200 } },
+  { size: '8x6', label: '8 × 6 in', prices: { '1': 350 } },
+  { size: '10x8', label: '10 × 8 in', prices: { '1': 450 } },
+  { size: '12x8', label: '12 × 8 in', prices: { '1': 550, '1.5': 650 } },
+  { size: '12x10', label: '12 × 10 in', prices: { '1': 650, '1.5': 750 } },
+  { size: '10x15', label: '10 × 15 in', prices: { '1': 750, '1.5': 850 } },
+  { size: '12x15', label: '12 × 15 in', prices: { '1': 850, '1.5': 950 } },
+  { size: '12x18', label: '12 × 18 in', prices: { '1': 1100, '1.5': 1300, '2': 1500 } },
+  { size: '16x20', label: '16 × 20 in', prices: { '1': 1400, '1.5': 1600, '2': 1800 } },
+  { size: '16x24', label: '16 × 24 in', prices: { '1': 1800, '1.5': 2000, '2': 2200 } },
+  { size: '20x24', label: '20 × 24 in', prices: { '1': 2200, '1.5': 2400, '2': 2700 } },
+  { size: '20x30', label: '20 × 30 in', prices: { '1': 2700, '1.5': 3000, '2': 3400 } },
+  { size: '24x30', label: '24 × 30 in', prices: { '1': 3000, '1.5': 3300, '2': 3600 } },
+  { size: '24x36', label: '24 × 36 in', prices: { '1': 3300, '1.5': 3600, '2': 3900 } },
+  { size: '24x48', label: '24 × 48 in', prices: { '1': 4000, '1.5': 4600, '2': 5500 } }
+];
 
 const createAddToCartButton = (product, className = '') => {
   const button = document.createElement('button');
@@ -257,6 +269,78 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
     maximumFractionDigits: 2
   }).format(amount);
 
+  const frameSizeSelect = document.getElementById('photoFrameSize');
+  const frameThicknessSelect = document.getElementById('photoFrameThickness');
+  const framePriceNode = document.getElementById('photoFramePrice');
+  const addPhotoFrameButton = document.getElementById('addPhotoFrameToCart');
+  const deliveryMethodInputs = orderForm.querySelectorAll('input[name="deliveryMethod"]');
+  const deliveryDetailFields = orderForm.querySelectorAll('[data-delivery-details]');
+
+  const updateDeliveryDetails = () => {
+    const selectedMethod = orderForm.querySelector('input[name="deliveryMethod"]:checked')?.value;
+    deliveryDetailFields.forEach((fieldset) => {
+      const isSelected = fieldset.dataset.deliveryDetails === selectedMethod;
+      fieldset.hidden = !isSelected;
+      fieldset.disabled = !isSelected;
+    });
+  };
+
+  deliveryMethodInputs.forEach((input) => input.addEventListener('change', updateDeliveryDetails));
+  updateDeliveryDetails();
+
+  if (frameSizeSelect && frameThicknessSelect && framePriceNode && addPhotoFrameButton) {
+    photoFramePriceList.forEach((frame) => {
+      frameSizeSelect.add(new Option(frame.label, frame.size));
+    });
+
+    const updateFrameSelection = () => {
+      const selectedFrame = photoFramePriceList.find((frame) => frame.size === frameSizeSelect.value);
+      frameThicknessSelect.replaceChildren(new Option(
+        selectedFrame ? 'Choose a thickness' : 'Choose a size first',
+        ''
+      ));
+      addPhotoFrameButton.disabled = true;
+      framePriceNode.textContent = 'Choose a size and thickness to see the price.';
+
+      if (!selectedFrame) {
+        frameThicknessSelect.disabled = true;
+        return;
+      }
+
+      Object.entries(selectedFrame.prices)
+        .sort(([firstThickness], [secondThickness]) => Number(firstThickness) - Number(secondThickness))
+        .forEach(([thickness, price]) => {
+          frameThicknessSelect.add(new Option(
+            `${thickness} in — ${formatCurrency(price)}`,
+            thickness
+          ));
+        });
+      frameThicknessSelect.disabled = false;
+    };
+
+    const updateFramePrice = () => {
+      const selectedFrame = photoFramePriceList.find((frame) => frame.size === frameSizeSelect.value);
+      const thickness = frameThicknessSelect.value;
+      const price = selectedFrame?.prices[thickness];
+
+      addPhotoFrameButton.disabled = !Number.isFinite(price);
+      if (!Number.isFinite(price) || !selectedFrame) {
+        framePriceNode.textContent = 'Choose a size and thickness to see the price.';
+        return;
+      }
+
+      const thicknessId = thickness.replace('.', '-');
+      addPhotoFrameButton.dataset.productId = `PF-${selectedFrame.size.toUpperCase()}-T${thicknessId}IN`;
+      addPhotoFrameButton.dataset.productName = `Photo Frame (${selectedFrame.label}, ${thickness} in thickness)`;
+      addPhotoFrameButton.dataset.productImage = '';
+      addPhotoFrameButton.dataset.productPrice = String(price);
+      framePriceNode.textContent = `Price: ${formatCurrency(price)}`;
+    };
+
+    frameSizeSelect.addEventListener('change', updateFrameSelection);
+    frameThicknessSelect.addEventListener('change', updateFramePrice);
+  }
+
   const persistCart = () => {
     localStorage.setItem(cartStorageKey, JSON.stringify(cart));
   };
@@ -278,11 +362,6 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
       const row = document.createElement('article');
       row.className = 'cart-item';
 
-      const image = document.createElement('img');
-      image.className = 'cart-item-image';
-      image.src = item.image;
-      image.alt = '';
-
       const details = document.createElement('div');
       const productId = document.createElement('span');
       productId.className = 'cart-item-id';
@@ -302,7 +381,17 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
         createCartActionButton('remove', item.id, 'Remove product')
       );
 
-      row.append(image, details, actions);
+      if (item.image) {
+        const image = document.createElement('img');
+        image.className = 'cart-item-image';
+        image.src = item.image;
+        image.alt = '';
+        row.append(image);
+      } else {
+        row.classList.add('cart-item-no-image');
+      }
+
+      row.append(details, actions);
       cartItemsNode.append(row);
     });
 
@@ -429,21 +518,38 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
     const knownTotal = cart.every((item) => Number.isFinite(item.price));
     const total = knownTotal ? cart.reduce((sum, item) => sum + item.price * item.quantity, 0) : null;
     const advance = Number(formData.get('advancePaid')) || 0;
-    const formatDateTime = (value) => value ? new Date(value).toLocaleString('en-IN') : 'Not specified';
+    const deliveryMethod = formData.get('deliveryMethod');
+    const deliveryDetails = [];
+
+    if (deliveryMethod === 'Bus') {
+      deliveryDetails.push(`Bus destination: ${formData.get('busDestination')}`);
+    } else if (deliveryMethod === 'Courier') {
+      const courierAddress = [
+        ['Door no. / house no.', formData.get('addressDoor')],
+        ['Building name / street name', formData.get('addressStreet')],
+        ['Landmark', formData.get('addressLandmark')],
+        ['Area or locality', formData.get('addressLocality')],
+        ['City', formData.get('addressCity')],
+        ['Pin code', formData.get('addressPinCode')]
+      ]
+        .filter(([, value]) => value)
+        .map(([label, value]) => `${label}: ${value}`);
+      deliveryDetails.push(`Courier address:\n${courierAddress.join('\n')}`);
+    }
+
     const itemLines = cart.map((item, index) => {
       const rate = item.price === null ? 'To be confirmed' : formatCurrency(item.price);
       const amount = item.price === null ? 'To be confirmed' : formatCurrency(item.price * item.quantity);
-      return `${index + 1}. ${item.id} - ${item.name} | Qty: ${item.quantity} | Rate: ${rate} | Amount: ${amount}\nImage: ${item.image}`;
+      const itemLine = `${index + 1}. ${item.id} - ${item.name} | Qty: ${item.quantity} | Rate: ${rate} | Amount: ${amount}`;
+      return item.image ? `${itemLine}\nImage: ${item.image}` : itemLine;
     });
     const message = [
       `THANGAM PHOTO FRAMES & GIFTS - ORDER REQUEST`,
       `Order ID: ${orderId}`,
       `Customer name: ${formData.get('customerName')}`,
       `Mobile: ${formData.get('customerMobile')}`,
-      `Address: ${formData.get('customerAddress')}`,
-      `Booking time: ${formatDateTime(formData.get('bookingTime'))}`,
-      `Requested delivery time: ${formatDateTime(formData.get('deliveryTime'))}`,
-      `Delivery method: ${formData.get('deliveryMethod')}`,
+      `Delivery method: ${deliveryMethod}`,
+      ...deliveryDetails,
       `Payment method: ${formData.get('paymentMethod')}`,
       `Advance paid: ${formatCurrency(advance)}`,
       `Balance: ${total === null ? 'To be confirmed' : formatCurrency(total - advance)}`,
