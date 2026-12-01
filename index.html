@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
@@ -148,7 +148,7 @@
           <ul>
             <li><a href="tel:+919789707615">+91 9789707615</a></li>
             <li><a href="mailto:thangamcreators05@gmail.com">thangamcreators05@gmail.com</a></li>
-            <li><a href="https://maps.app.goo.gl/GZrau5ChpNaLjuqH7" target="_blank" rel="noopener noreferrer">Shop location</a></li>
+            <li><a href="https://maps.app.goo.gl/GZrau5ChpNaLjuqH7" target="_blank" rel="noopener noreferrer">13, Rasipuram - Attur Rd, Koneripatti, Namakkal, Tamil Nadu 637408</a></li>
           </ul>
         </div>
       </div>
@@ -188,12 +188,8 @@
             </div>
           </fieldset>
           <fieldset class="delivery-details" data-delivery-details="Bus" hidden disabled>
-            <legend>Bus destination</legend>
-            <label>Destination
-              <select name="busDestination" required>
-                <option value="" selected disabled>Destinations will be added soon</option>
-              </select>
-            </label>
+            <legend>Bus delivery place</legend>
+            <label>Place name<input name="busPlace" type="text" autocomplete="address-level2" placeholder="Enter the bus destination or place name" required /></label>
           </fieldset>
           <fieldset class="delivery-details" data-delivery-details="Courier" hidden disabled>
             <legend>Courier address</legend>
@@ -203,14 +199,6 @@
             <label>Area or locality<input name="addressLocality" type="text" autocomplete="address-level3" required /></label>
             <label>City<input name="addressCity" type="text" autocomplete="address-level2" required /></label>
             <label>Pin code<input name="addressPinCode" type="text" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{6}" minlength="6" maxlength="6" title="Enter a 6-digit pin code" required /></label>
-          </fieldset>
-          <fieldset>
-            <legend>Payment</legend>
-            <div class="order-choice-group">
-              <label><input name="paymentMethod" type="radio" value="Cash" checked /> Cash</label>
-              <label><input name="paymentMethod" type="radio" value="UPI / Online Payment" /> UPI / Online Payment</label>
-            </div>
-            <label>Advance paid (₹)<input name="advancePaid" type="number" min="0" step="1" value="0" inputmode="numeric" /></label>
           </fieldset>
           <button class="btn btn-primary order-submit" type="submit">Continue to WhatsApp</button>
         </form>

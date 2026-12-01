@@ -517,12 +517,11 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
     const orderId = `THG-${dateStamp}-${randomStamp}`;
     const knownTotal = cart.every((item) => Number.isFinite(item.price));
     const total = knownTotal ? cart.reduce((sum, item) => sum + item.price * item.quantity, 0) : null;
-    const advance = Number(formData.get('advancePaid')) || 0;
     const deliveryMethod = formData.get('deliveryMethod');
     const deliveryDetails = [];
 
     if (deliveryMethod === 'Bus') {
-      deliveryDetails.push(`Bus destination: ${formData.get('busDestination')}`);
+      deliveryDetails.push(`Bus delivery place: ${formData.get('busPlace')}`);
     } else if (deliveryMethod === 'Courier') {
       const courierAddress = [
         ['Door no. / house no.', formData.get('addressDoor')],
@@ -550,9 +549,6 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
       `Mobile: ${formData.get('customerMobile')}`,
       `Delivery method: ${deliveryMethod}`,
       ...deliveryDetails,
-      `Payment method: ${formData.get('paymentMethod')}`,
-      `Advance paid: ${formatCurrency(advance)}`,
-      `Balance: ${total === null ? 'To be confirmed' : formatCurrency(total - advance)}`,
       '',
       'PRODUCTS',
       ...itemLines,
