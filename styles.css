@@ -1285,7 +1285,7 @@ body.cart-open {
 
 .team-member-photo {
   flex: none;
-  width: 25%;
+  width: 24.68%;
   height: auto;
   aspect-ratio: 1;
   object-fit: cover;
@@ -1525,7 +1525,26 @@ blockquote footer {
 }
 
 .home-site-footer {
+  position: relative;
+  isolation: isolate;
   padding-top: 0;
+  background: #f5f7f5;
+  color: #111;
+}
+
+.home-site-footer::before {
+  position: absolute;
+  inset: 3rem 0 0;
+  z-index: 0;
+  background: url("assets/thangam-logo.png") center 55% / min(90vw, 1200px) auto no-repeat;
+  content: "";
+  opacity: 0.06;
+  pointer-events: none;
+}
+
+.home-site-footer > * {
+  position: relative;
+  z-index: 1;
 }
 
 .footer-tagline {
@@ -1560,17 +1579,32 @@ blockquote footer {
 }
 
 .footer-tagline-track {
-  display: flex;
-  width: max-content;
-  animation: footer-tagline-move 24s linear infinite;
+  position: relative;
+  width: 100%;
+  height: 3rem;
 }
 
 .footer-tagline-track span {
-  flex: none;
-  padding: 0 3rem;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: block;
+  padding: 0;
   color: #111;
+  font-size: clamp(0.75rem, 3vw, 1rem);
   font-weight: 700;
   white-space: nowrap;
+  animation-duration: 24s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.footer-tagline-track span:first-child {
+  animation-name: footer-tagline-move-out;
+}
+
+.footer-tagline-track span + span {
+  animation-name: footer-tagline-move-in;
 }
 
 @keyframes footer-line-move {
@@ -1582,12 +1616,21 @@ blockquote footer {
   }
 }
 
-@keyframes footer-tagline-move {
+@keyframes footer-tagline-move-out {
   from {
-    transform: translateX(-50%);
+    transform: translate(0, -50%);
   }
   to {
-    transform: translateX(0);
+    transform: translate(100vw, -50%);
+  }
+}
+
+@keyframes footer-tagline-move-in {
+  from {
+    transform: translate(-100vw, -50%);
+  }
+  to {
+    transform: translate(0, -50%);
   }
 }
 
@@ -1637,26 +1680,15 @@ blockquote footer {
 
 .home-footer-bottom {
   margin-top: 2rem;
+  padding: 1rem 0 1.7rem;
+  background: #000;
+  color: #fff;
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .footer-tagline::after,
-  .footer-tagline-track {
+  .footer-tagline::after {
     animation: none;
-  }
-
-  .footer-tagline-track {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .footer-tagline-track span + span {
-    display: none;
-  }
-
-  .footer-tagline-track span {
-    padding: 0.5rem 1rem;
-    text-align: center;
   }
 }
 
@@ -1721,6 +1753,22 @@ blockquote footer {
   color: rgba(255, 255, 255, 0.76);
 }
 
+.home-site-footer .home-footer-content,
+.home-site-footer .home-footer-content a,
+.home-site-footer .home-footer-content h3,
+.home-site-footer .home-footer-content p,
+.home-site-footer .home-footer-content strong {
+  color: #111;
+}
+
+.home-site-footer .home-footer-bottom p {
+  color: #fff;
+}
+
+.home-site-footer .footer-location + .footer-location {
+  border-left-color: rgba(0, 0, 0, 0.25);
+}
+
 .site-footer ul {
   list-style: none;
   display: grid;
@@ -1746,7 +1794,7 @@ blockquote footer {
   }
 
   .team-member-photo {
-    width: 34%;
+    width: 33.57%;
   }
 
   h1 {
@@ -1860,7 +1908,7 @@ blockquote footer {
   }
 
   .team-member-photo {
-    width: 52%;
+    width: 52.9%;
   }
 
   .home-product-grid {
