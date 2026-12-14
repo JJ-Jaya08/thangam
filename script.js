@@ -1,3 +1,5 @@
+const APPS_SCRIPT_URL = '';
+
 const navToggle = document.querySelector('.nav-toggle');
 const mainNav = document.querySelector('.main-nav');
 const yearNode = document.getElementById('year');
@@ -38,7 +40,61 @@ const parseProductPrice = (priceText) => {
   return numericPrice && Number.isFinite(price) ? price : null;
 };
 
-const photoFramePriceList = [
+let managedStorePromise;
+let refreshFrameSizes = () => {};
+
+const requestAppsScript = (params, timeoutMs = 12000) => new Promise((resolve, reject) => {
+  if (!APPS_SCRIPT_URL) {
+    reject(new Error('Google Apps Script URL is not configured.'));
+    return;
+  }
+
+  const callbackName = `thangamJsonp${Date.now()}${Math.random().toString(36).slice(2)}`;
+  const script = document.createElement('script');
+  const timeout = window.setTimeout(() => {
+    cleanup();
+    reject(new Error('The Google Apps Script request timed out.'));
+  }, timeoutMs);
+
+  const cleanup = () => {
+    window.clearTimeout(timeout);
+    delete window[callbackName];
+    script.remove();
+  };
+
+  window[callbackName] = (response) => {
+    cleanup();
+    if (!response || response.ok !== true) {
+      reject(new Error(response?.error || 'Google Apps Script returned an invalid response.'));
+      return;
+    }
+    resolve(response);
+  };
+
+  script.onerror = () => {
+    cleanup();
+    reject(new Error('Could not reach the Google Apps Script web app.'));
+  };
+
+  const url = new URL(APPS_SCRIPT_URL);
+  Object.entries({ ...params, callback: callbackName }).forEach(([key, value]) => {
+    url.searchParams.set(key, value);
+  });
+  script.src = url.href;
+  document.head.append(script);
+});
+
+const loadManagedStore = () => {
+  if (!APPS_SCRIPT_URL) {
+    return Promise.resolve(null);
+  }
+  if (!managedStorePromise) {
+    managedStorePromise = requestAppsScript({ action: 'catalogue' });
+  }
+  return managedStorePromise;
+};
+
+const defaultPhotoFramePriceList = [
   { size: '6x4', label: '6 × 4 in', prices: { '1': 200 } },
   { size: '8x6', label: '8 × 6 in', prices: { '1': 350 } },
   { size: '10x8', label: '10 × 8 in', prices: { '1': 450 } },
@@ -56,6 +112,50 @@ const photoFramePriceList = [
   { size: '24x48', label: '24 × 48 in', prices: { '1': 4000, '1.5': 4600, '2': 5500 } }
 ];
 
+let photoFramePriceList = defaultPhotoFramePriceList;
+
+const mapManagedProducts = (products) => {
+  const categories = new Map();
+  products.forEach((product) => {
+    if (!product.categoryId || !product.categoryName || !product.id || !product.name) {
+      return;
+    }
+
+    if (!categories.has(product.categoryId)) {
+      categories.set(product.categoryId, {
+        id: product.categoryId,
+        title: product.categoryName,
+        products: []
+      });
+    }
+    categories.get(product.categoryId).products.push({
+      ...product,
+      price: product.price === null || product.price === '' || !Number.isFinite(Number(product.price))
+        ? null
+        : Number(product.price),
+      alt: product.name
+    });
+  });
+  return [...categories.values()];
+};
+
+const applyManagedFramePrices = (rows) => {
+  const frames = new Map();
+  rows.forEach(({ size, label, thickness, price }) => {
+    if (!size || !Number.isFinite(Number(price)) || Number(price) < 0) {
+      return;
+    }
+    if (!frames.has(size)) {
+      frames.set(size, { size, label, prices: {} });
+    }
+    frames.get(size).prices[String(thickness)] = Number(price);
+  });
+  if (frames.size) {
+    photoFramePriceList = [...frames.values()];
+    refreshFrameSizes();
+  }
+};
+
 const createAddToCartButton = (product, className = '') => {
   const button = document.createElement('button');
   button.className = `add-to-cart-button ${className}`.trim();
@@ -63,7 +163,7 @@ const createAddToCartButton = (product, className = '') => {
   button.textContent = 'Add to cart';
   button.dataset.productId = product.id;
   button.dataset.productName = product.name;
-  button.dataset.productImage = product.image;
+  button.dataset.productImage = product.image || '';
   button.dataset.productPrice = product.price ?? '';
   return button;
 };
@@ -81,39 +181,52 @@ if (homeProductsGrid && homeCategoryFilters) {
     return shuffledItems;
   };
 
+  const readPublishedCatalog = async () => {
+    const response = await fetch('products.html');
+    if (!response.ok) {
+      throw new Error(`Could not load the published catalogue (${response.status}).`);
+    }
+
+    const catalogDocument = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const categories = [...catalogDocument.querySelectorAll('.catalog-category')]
+      .map((category) => ({
+        id: category.id,
+        title: category.querySelector('h2')?.textContent.trim() || 'Gift',
+        products: [...category.querySelectorAll('.catalog-product-card')].map((card) => {
+          const image = card.querySelector('.catalog-product-image');
+          const serial = card.querySelector('.product-serial')?.textContent.trim() || '';
+          const name = card.querySelector('.catalog-product-details h3')?.textContent.trim() || '';
+          const priceText = card.querySelector('.product-price strong')?.textContent.trim() || '';
+
+          return {
+            id: serial,
+            categoryId: category.id,
+            name,
+            price: parseProductPrice(priceText),
+            image: image ? new URL(image.getAttribute('src'), response.url).href : '',
+            alt: image?.getAttribute('alt') || name
+          };
+        })
+      }))
+      .filter((category) => category.products.length > 0);
+    return { categories };
+  };
+
   const getCatalogData = async () => {
     try {
-      const response = await fetch('products.html');
-      if (!response.ok) {
+      const managedStore = await loadManagedStore();
+      if (managedStore?.products?.length) {
+        return { categories: mapManagedProducts(managedStore.products) };
+      }
+      return await readPublishedCatalog();
+    } catch (error) {
+      console.error('Could not load the managed catalogue; using the published catalogue instead.', error);
+      try {
+        return await readPublishedCatalog();
+      } catch (fallbackError) {
+        console.error('Could not load the published product catalogue.', fallbackError);
         return { categories: [] };
       }
-
-      const catalogDocument = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const categories = [...catalogDocument.querySelectorAll('.catalog-category')]
-        .map((category) => ({
-          id: category.id,
-          title: category.querySelector('h2')?.textContent.trim() || 'Gift',
-          products: [...category.querySelectorAll('.catalog-product-card')].map((card) => {
-            const image = card.querySelector('.catalog-product-image');
-            const serial = card.querySelector('.product-serial')?.textContent.trim() || '';
-            const name = card.querySelector('.catalog-product-details h3')?.textContent.trim() || '';
-            const priceText = card.querySelector('.product-price strong')?.textContent.trim() || '';
-
-            return {
-              id: serial,
-              categoryId: category.id,
-              name,
-              price: parseProductPrice(priceText),
-              image: image ? new URL(image.getAttribute('src'), response.url).href : '',
-              alt: image?.getAttribute('alt') || name
-            };
-          })
-        }))
-        .filter((category) => category.products.length > 0);
-
-      return { categories };
-    } catch (error) {
-      return { categories: [] };
     }
   };
 
@@ -132,14 +245,6 @@ if (homeProductsGrid && homeCategoryFilters) {
       const card = document.createElement('article');
       card.className = 'home-product-card';
 
-      const imageFrame = document.createElement('div');
-      imageFrame.className = 'home-product-image';
-      const image = document.createElement('img');
-      image.src = product.image;
-      image.alt = product.alt;
-      image.loading = 'lazy';
-      imageFrame.append(image);
-
       const info = document.createElement('div');
       info.className = 'home-product-info';
       const productId = document.createElement('span');
@@ -149,7 +254,17 @@ if (homeProductsGrid && homeCategoryFilters) {
       name.textContent = product.name;
 
       info.append(productId, name, createAddToCartButton(product, 'home-product-add'));
-      card.append(imageFrame, info);
+      if (product.image) {
+        const imageFrame = document.createElement('div');
+        imageFrame.className = 'home-product-image';
+        const image = document.createElement('img');
+        image.src = product.image;
+        image.alt = product.alt || product.name;
+        image.loading = 'lazy';
+        imageFrame.append(image);
+        card.append(imageFrame);
+      }
+      card.append(info);
       homeProductsGrid.append(card);
     });
   };
@@ -168,9 +283,11 @@ if (homeProductsGrid && homeCategoryFilters) {
     const remainingProducts = [];
 
     categories.forEach((category) => {
+      const selectedFeatured = category.products.filter((product) => product.featured);
       const categoryProducts = shuffle(category.products);
-      featuredProducts.push(...categoryProducts.slice(0, 2));
-      remainingProducts.push(...categoryProducts.slice(2));
+      const featuredForCategory = selectedFeatured.length ? selectedFeatured : categoryProducts.slice(0, 2);
+      featuredProducts.push(...featuredForCategory);
+      remainingProducts.push(...category.products.filter((product) => !featuredForCategory.includes(product)));
     });
 
     const featured = shuffle([
@@ -209,6 +326,155 @@ if (homeProductsGrid && homeCategoryFilters) {
   };
 
   renderCollection();
+}
+
+const catalogPage = document.querySelector('.catalog');
+const renderManagedCatalog = (products) => {
+  if (!catalogPage || !products.length) {
+    return;
+  }
+
+  const groupedProducts = mapManagedProducts(products);
+  const existingCategories = new Map(
+    [...catalogPage.querySelectorAll('.catalog-category')].map((section) => [section.id, section])
+  );
+  const categoryNav = catalogPage.querySelector('.catalog-nav');
+  const visibleCategoryIds = new Set(['photo-frames']);
+
+  groupedProducts.forEach((category) => {
+    let section = existingCategories.get(category.id);
+    if (!section) {
+      section = document.createElement('section');
+      section.className = 'catalog-category';
+      section.id = category.id;
+      const heading = document.createElement('div');
+      heading.className = 'catalog-heading';
+      const titleWrap = document.createElement('div');
+      const title = document.createElement('h2');
+      title.id = `${category.id}-title`;
+      title.textContent = category.title;
+      titleWrap.append(title);
+      heading.append(titleWrap);
+      const list = document.createElement('div');
+      list.className = 'catalog-product-list';
+      section.append(heading, list);
+      catalogPage.append(section);
+
+      const link = document.createElement('a');
+      link.href = `#${category.id}`;
+      link.textContent = category.title;
+      categoryNav?.append(link);
+      existingCategories.set(category.id, section);
+    }
+
+    visibleCategoryIds.add(category.id);
+    const heading = section.querySelector('.catalog-heading h2');
+    if (heading) {
+      heading.textContent = category.title;
+    }
+    let list = section.querySelector('.catalog-product-list, .mug-product-list');
+    if (!list) {
+      list = document.createElement('div');
+      list.className = 'catalog-product-list';
+      section.append(list);
+    }
+    list.replaceChildren(...category.products.map((product) => {
+      const card = document.createElement('article');
+      card.className = 'catalog-product-card';
+      const imageUrl = (() => {
+        try {
+          const url = new URL(product.image, window.location.href);
+          return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+        } catch (error) {
+          return '';
+        }
+      })();
+      if (imageUrl) {
+        const image = document.createElement('img');
+        image.className = 'catalog-product-image';
+        image.src = imageUrl;
+        image.alt = product.alt || product.name;
+        image.loading = 'lazy';
+        image.width = 800;
+        image.height = 800;
+        card.append(image);
+      }
+
+      const details = document.createElement('div');
+      details.className = 'catalog-product-details';
+      const serial = document.createElement('p');
+      serial.className = 'product-serial';
+      serial.textContent = product.id;
+      const name = document.createElement('h3');
+      name.textContent = product.name;
+      const description = document.createElement('p');
+      description.textContent = product.description || '';
+      const price = document.createElement('p');
+      price.className = 'product-price';
+      const priceLabel = document.createElement('span');
+      priceLabel.textContent = 'Price';
+      const priceValue = document.createElement('strong');
+      priceValue.textContent = Number.isFinite(product.price) ? `₹${product.price}` : 'Price on request';
+      price.append(priceLabel, priceValue);
+      details.append(serial, name, description, price);
+      details.append(createAddToCartButton(product));
+      card.append(details);
+      return card;
+    }));
+  });
+
+  existingCategories.forEach((section, id) => {
+    if (id !== 'photo-frames') {
+      section.hidden = !visibleCategoryIds.has(id);
+    }
+  });
+  categoryNav?.querySelectorAll('a').forEach((link) => {
+    const categoryId = link.getAttribute('href')?.slice(1);
+    link.hidden = categoryId !== 'photo-frames' && !visibleCategoryIds.has(categoryId);
+  });
+
+  applyCatalogSearch();
+};
+
+const applyCatalogSearch = () => {
+  const term = new URLSearchParams(window.location.search).get('search')?.toLowerCase() || '';
+  const products = [...document.querySelectorAll('.catalog-product-card')];
+  let visibleCount = 0;
+
+  products.forEach((product) => {
+    const categoryIsHidden = product.closest('.catalog-category')?.hidden;
+    const matches = !categoryIsHidden && (!term || product.textContent.toLowerCase().includes(term));
+    product.hidden = !matches;
+    if (matches) {
+      visibleCount += 1;
+    }
+  });
+
+  catalogPage?.querySelector('.catalog-empty')?.remove();
+  if (term && products.length && visibleCount === 0 && catalogPage) {
+    const emptyState = document.createElement('div');
+    emptyState.className = 'catalog-empty';
+    const heading = document.createElement('h3');
+    heading.textContent = 'No products match your search';
+    const copy = document.createElement('p');
+    copy.textContent = 'Try a different keyword like frame, acrylic, clock, name board, or gift.';
+    emptyState.append(heading, copy);
+    catalogPage.append(emptyState);
+  }
+};
+
+if (catalogPage && APPS_SCRIPT_URL) {
+  loadManagedStore()
+    .then((store) => {
+      if (!store) {
+        return;
+      }
+      applyManagedFramePrices(store.framePrices || []);
+      renderManagedCatalog(store.products || []);
+    })
+    .catch((error) => {
+      console.error('Could not load the managed catalogue; the published catalogue remains available.', error);
+    });
 }
 
 const productSearchTerm = (() => {
@@ -252,9 +518,41 @@ const cartCountNode = document.getElementById('cartCount');
 const cartTotalNode = document.getElementById('cartTotal');
 const orderForm = document.getElementById('orderForm');
 
+const readFileAsBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+  reader.onerror = () => reject(new Error('Could not read the selected attachment.'));
+  reader.readAsDataURL(file);
+});
+
+const submitOrderToAppsScript = async (payload) => {
+  await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+    body: new URLSearchParams({
+      action: 'submitOrder',
+      payload: JSON.stringify(payload)
+    })
+  });
+
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    const status = await requestAppsScript(
+      { action: 'status', orderId: payload.orderId },
+      6000
+    );
+    if (status.received) {
+      return;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 900));
+  }
+  throw new Error('The order was sent, but the store could not confirm that it was recorded.');
+};
+
 if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode && orderForm) {
   const cartStorageKey = 'thangam-order-cart';
   let cart = [];
+  let pendingOrderId = '';
 
   try {
     const storedCart = JSON.parse(localStorage.getItem(cartStorageKey) || '[]');
@@ -289,10 +587,6 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
   updateDeliveryDetails();
 
   if (frameSizeSelect && frameThicknessSelect && framePriceNode && addPhotoFrameButton) {
-    photoFramePriceList.forEach((frame) => {
-      frameSizeSelect.add(new Option(frame.label, frame.size));
-    });
-
     const updateFrameSelection = () => {
       const selectedFrame = photoFramePriceList.find((frame) => frame.size === frameSizeSelect.value);
       frameThicknessSelect.replaceChildren(new Option(
@@ -337,6 +631,19 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
       framePriceNode.textContent = `Price: ${formatCurrency(price)}`;
     };
 
+    refreshFrameSizes = () => {
+      const selectedSize = frameSizeSelect.value;
+      frameSizeSelect.replaceChildren(new Option('Choose a size', ''));
+      photoFramePriceList.forEach((frame) => {
+        frameSizeSelect.add(new Option(frame.label, frame.size));
+      });
+      if (photoFramePriceList.some((frame) => frame.size === selectedSize)) {
+        frameSizeSelect.value = selectedSize;
+      }
+      updateFrameSelection();
+    };
+
+    refreshFrameSizes();
     frameSizeSelect.addEventListener('change', updateFrameSelection);
     frameThicknessSelect.addEventListener('change', updateFramePrice);
   }
@@ -513,8 +820,10 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
     const formData = new FormData(orderForm);
     const orderDate = new Date();
     const dateStamp = orderDate.toISOString().slice(0, 10).replace(/-/g, '');
-    const randomStamp = (window.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)).slice(0, 6).toUpperCase();
-    const orderId = `THG-${dateStamp}-${randomStamp}`;
+    const randomValue = window.crypto?.randomUUID?.() ||
+      Math.random().toString(36).slice(2, 14).padEnd(12, '0');
+    const randomStamp = randomValue.replace(/-/g, '').slice(0, 12).toUpperCase();
+    const orderId = pendingOrderId || `THG-${dateStamp}-${randomStamp}`;
     const knownTotal = cart.every((item) => Number.isFinite(item.price));
     const total = knownTotal ? cart.reduce((sum, item) => sum + item.price * item.quantity, 0) : null;
     const deliveryMethod = formData.get('deliveryMethod');
@@ -556,7 +865,95 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
       `Total: ${total === null ? 'To be confirmed (prices pending)' : formatCurrency(total)}`
     ].join('\n');
     const whatsappUrl = `https://wa.me/919789707615?text=${encodeURIComponent(message)}`;
-    window.location.assign(whatsappUrl);
+    const attachmentInput = orderForm.querySelector('input[name="attachment"]');
+    const attachmentFile = attachmentInput?.files?.[0];
+    const submitButton = orderForm.querySelector('.order-submit');
+    const feedback = orderForm.querySelector('.order-feedback');
+    const websiteField = formData.get('website');
+
+    const saveAndContinue = async () => {
+      if (!APPS_SCRIPT_URL) {
+        if (attachmentFile) {
+          if (feedback) {
+            feedback.textContent = 'File upload is unavailable until the Google Apps Script backend is configured.';
+            feedback.dataset.state = 'error';
+          }
+          return;
+        }
+        window.location.assign(whatsappUrl);
+        return;
+      }
+
+      if (attachmentFile && attachmentFile.size > 5 * 1024 * 1024) {
+        if (feedback) {
+          feedback.textContent = 'The attachment must be 5 MB or smaller.';
+          feedback.dataset.state = 'error';
+        }
+        return;
+      }
+
+      if (attachmentFile && !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(attachmentFile.type)) {
+        if (feedback) {
+          feedback.textContent = 'Attach a JPG, PNG, WebP image, or PDF file.';
+          feedback.dataset.state = 'error';
+        }
+        return;
+      }
+
+      const deliveryDetails = deliveryMethod === 'Bus'
+        ? `Bus delivery place: ${formData.get('busPlace')}`
+        : deliveryMethod === 'Courier'
+          ? [
+            ['Door no. / house no.', formData.get('addressDoor')],
+            ['Building name / street name', formData.get('addressStreet')],
+            ['Landmark', formData.get('addressLandmark')],
+            ['Area or locality', formData.get('addressLocality')],
+            ['City', formData.get('addressCity')],
+            ['Pin code', formData.get('addressPinCode')]
+          ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join('\n')
+          : '';
+
+      const payload = {
+        orderId,
+        customerName: formData.get('customerName'),
+        customerMobile: formData.get('customerMobile'),
+        deliveryMethod,
+        deliveryDetails,
+        website: websiteField,
+        items: cart.map(({ id, name, price, quantity }) => ({ id, name, price, quantity }))
+      };
+
+      try {
+        pendingOrderId = orderId;
+        if (attachmentFile) {
+          payload.attachment = {
+            fileName: attachmentFile.name.replace(/[^\w.-]+/g, '_').slice(0, 120),
+            mimeType: attachmentFile.type,
+            data: await readFileAsBase64(attachmentFile)
+          };
+        }
+        if (feedback) {
+          feedback.textContent = 'Saving your order securely...';
+          feedback.dataset.state = 'pending';
+        }
+        submitButton.disabled = true;
+        await submitOrderToAppsScript(payload);
+        if (feedback) {
+          feedback.textContent = 'Order recorded. Continuing to WhatsApp...';
+          feedback.dataset.state = 'success';
+        }
+        window.location.assign(whatsappUrl);
+      } catch (error) {
+        console.error('Could not confirm order submission.', error);
+        if (feedback) {
+          feedback.textContent = `${error.message} Your cart is unchanged; please retry or contact the shop before placing another order.`;
+          feedback.dataset.state = 'error';
+        }
+        submitButton.disabled = false;
+      }
+    };
+
+    saveAndContinue();
   });
 
   renderCart();

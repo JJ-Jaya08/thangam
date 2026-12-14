@@ -32,9 +32,9 @@
         <nav class="main-nav" aria-label="Main navigation">
           <a href="index.html" aria-current="page">Home</a>
           <a href="services.html">Services</a>
-          <a href="about.html">About</a>
           <a href="products.html">Products</a>
           <a href="gallery.html">Gallery</a>
+          <a href="about.html">About us</a>
           <a href="contact.html">Contact</a>
         </nav>
 
@@ -107,7 +107,7 @@
               Thangam Photo Frames & Gifts helps you celebrate the moments and people that matter,
               with photo frames, gift options, and services for different occasions.
             </p>
-            <a href="about.html" class="btn btn-secondary">More About the Shop</a>
+            <a href="about.html" class="btn btn-secondary">Learn More About Us</a>
           </div>
         </div>
       </section>
@@ -123,37 +123,44 @@
       </section>
     </main>
 
-    <footer class="site-footer" id="contact">
-      <div class="container footer-grid">
-        <div>
-          <a href="index.html" class="brand footer-brand" aria-label="Thangam Photo Frames and Gifts home">
-            <img class="brand-logo" src="assets/thangam-logo.png" alt="" />
-          </a>
-          <p>Photo frames, gifts, and keepsakes for meaningful moments.</p>
+    <footer class="site-footer home-site-footer" id="contact">
+      <div class="footer-tagline" aria-label="Photo frames, gifts, and keepsakes for meaningful moments">
+        <div class="footer-tagline-track" aria-hidden="true">
+          <span>Photo frames, gifts, and keepsakes for meaningful moments.</span>
+          <span>Photo frames, gifts, and keepsakes for meaningful moments.</span>
         </div>
+        <p class="sr-only">Photo frames, gifts, and keepsakes for meaningful moments.</p>
+      </div>
 
-        <div>
+      <div class="container home-footer-content">
+        <nav class="footer-quick-links" aria-label="Quick links">
           <h3>Quick links</h3>
           <ul>
             <li><a href="services.html">Services</a></li>
-            <li><a href="about.html">About</a></li>
             <li><a href="products.html">Products</a></li>
             <li><a href="gallery.html">Gallery</a></li>
+            <li><a href="about.html">About us</a></li>
             <li><a href="contact.html">Contact</a></li>
           </ul>
-        </div>
+        </nav>
 
-        <div>
-          <h3>Contact</h3>
-          <ul>
-            <li><a href="tel:+919789707615">+91 9789707615</a></li>
-            <li><a href="mailto:thangamcreators05@gmail.com">thangamcreators05@gmail.com</a></li>
-            <li><a href="https://maps.app.goo.gl/GZrau5ChpNaLjuqH7" target="_blank" rel="noopener noreferrer">13, Rasipuram - Attur Rd, Koneripatti, Namakkal, Tamil Nadu 637408</a></li>
-          </ul>
+        <div class="footer-locations">
+          <section class="footer-location">
+            <h3>Head office</h3>
+            <p><strong>THANGAM PHOTO LAB &amp; FRAME</strong><br />Malliyakarai, Attur,<br />Salem - 636107</p>
+            <p><strong><a href="tel:+917010356570">PH: +91 70103 56570</a></strong></p>
+            <p><a href="mailto:thangamphotos2021@gmail.com">thangamphotos2021@gmail.com</a></p>
+          </section>
+          <section class="footer-location">
+            <h3>Branch office</h3>
+            <p><a href="https://maps.app.goo.gl/GZrau5ChpNaLjuqH7" target="_blank" rel="noopener noreferrer"><strong>THANGAM FRAMES &amp; GIFTS</strong><br />No: 13, Koneripatti Main road,<br />Rasipuram,<br />Namakkal - 637408</a></p>
+            <p><strong><a href="tel:+919789707615">PH: +91 97897 07615</a></strong></p>
+            <p><a href="mailto:thangamcreators05@gmail.com">thangamcreators05@gmail.com</a></p>
+          </section>
         </div>
       </div>
 
-      <div class="container bottom-bar">
+      <div class="container bottom-bar home-footer-bottom">
         <p>© <span id="year"></span> Thangam Photo Frames & Gifts. All rights reserved.</p>
       </div>
     </footer>
@@ -200,6 +207,13 @@
             <label>City<input name="addressCity" type="text" autocomplete="address-level2" required /></label>
             <label>Pin code<input name="addressPinCode" type="text" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{6}" minlength="6" maxlength="6" title="Enter a 6-digit pin code" required /></label>
           </fieldset>
+          <fieldset>
+            <legend>Personalization (optional)</legend>
+            <label>Photo or design reference<input name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" /></label>
+            <p class="attachment-note">JPG, PNG, WebP, or PDF · maximum 5 MB. Files are stored privately for the shop.</p>
+          </fieldset>
+          <label class="order-honeypot" aria-hidden="true">Website<input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
+          <p class="order-feedback" id="orderFeedback" role="status" aria-live="polite"></p>
           <button class="btn btn-primary order-submit" type="submit">Continue to WhatsApp</button>
         </form>
       </aside>
