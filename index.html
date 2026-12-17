@@ -14,7 +14,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=20261215-footer-marquee-motion" />
+    <link rel="stylesheet" href="styles.css?v=20261217-category-order-pricing" />
   </head>
   <body>
     <header class="site-header">
@@ -43,8 +43,34 @@
     </header>
 
     <main>
-      <section class="hero" id="home">
-        <img class="hero-image" src="assets/hero-background.gif" alt="" />
+      <section class="hero" id="home" aria-label="Featured Thangam designs">
+        <div class="hero-slide hero-slide--image is-active" data-duration-ms="3150" aria-hidden="true">
+          <img class="hero-image" src="assets/hero-background.gif" alt="" />
+        </div>
+        <div class="hero-slide hero-slide--video" hidden aria-hidden="true">
+          <video
+            class="hero-video"
+            src="assets/Cutoutcalenvd.mp4"
+            poster="assets/hero-background.gif"
+            muted
+            playsinline
+            preload="metadata"
+          ></video>
+        </div>
+        <div class="hero-slide hero-slide--product" data-duration-ms="6000" hidden aria-hidden="true">
+          <div class="hero-product-feature">
+            <div class="hero-product-art">
+              <img src="assets/Cutoutcalendar.png" alt="Ornate devotional cutout frame with a 2027 calendar and photo panels" width="1254" height="1254" loading="eager" />
+            </div>
+            <div class="hero-product-details">
+              <p class="eyebrow">Trending &amp; Seasonal</p>
+              <span class="hero-product-id">TS-001</span>
+              <h2>2027 Cutout Calendar Frame</h2>
+              <p>An ornate devotional display featuring a 2027 calendar and surrounding photo panels.</p>
+              <a href="products.html?catalog=20261217-cutout-calendar#trending-seasonal-products" class="btn btn-primary">View product</a>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="home-products" id="gift-collection" aria-label="Gift collection">
@@ -181,7 +207,7 @@
           <button class="cart-close" type="button" data-close-cart>Close</button>
         </div>
         <div class="cart-items" id="cartItems" aria-live="polite"></div>
-        <div class="cart-total"><span>Estimated total</span><strong id="cartTotal">Price on request</strong></div>
+        <div class="cart-total"><span>Estimated total</span><strong id="cartTotal">Enquire for pricing</strong></div>
         <form class="order-form" id="orderForm">
           <fieldset>
             <legend>Customer details</legend>
@@ -220,6 +246,6 @@
         </form>
       </aside>
     </div>
-    <script src="script.js?v=20261214-local"></script>
+    <script src="script.js?v=20261217-hero-slide-transition"></script>
   </body>
 </html>

@@ -8,6 +8,111 @@ if (yearNode) {
   yearNode.textContent = new Date().getFullYear();
 }
 
+const heroSlides = [...document.querySelectorAll('.hero-slide')];
+
+if (heroSlides.length > 1) {
+  const slideTransitionDurationMs = 700;
+  let activeHeroSlideIndex = heroSlides.findIndex((slide) => slide.classList.contains('is-active'));
+  let heroSlideTimeout;
+  let isHeroTransitioning = false;
+
+  const advanceHeroSlide = () => {
+    if (isHeroTransitioning || activeHeroSlideIndex < 0) {
+      return;
+    }
+
+    window.clearTimeout(heroSlideTimeout);
+    isHeroTransitioning = true;
+    const outgoingSlide = heroSlides[activeHeroSlideIndex];
+    const nextHeroSlideIndex = (activeHeroSlideIndex + 1) % heroSlides.length;
+    const incomingSlide = heroSlides[nextHeroSlideIndex];
+    const outgoingVideo = outgoingSlide.querySelector('video');
+
+    outgoingVideo?.pause();
+    outgoingSlide.setAttribute('aria-hidden', 'true');
+    outgoingSlide.classList.remove('is-active');
+    outgoingSlide.classList.add('is-exiting');
+    incomingSlide.hidden = false;
+    incomingSlide.setAttribute('aria-hidden', 'false');
+    incomingSlide.classList.add('is-resetting');
+    void incomingSlide.offsetWidth;
+    incomingSlide.classList.remove('is-resetting');
+
+    window.requestAnimationFrame(() => {
+      incomingSlide.classList.add('is-active');
+      window.setTimeout(() => {
+        outgoingSlide.classList.add('is-resetting');
+        outgoingSlide.classList.remove('is-exiting');
+        void outgoingSlide.offsetWidth;
+        outgoingSlide.classList.remove('is-resetting');
+        outgoingSlide.hidden = true;
+        if (outgoingVideo?.readyState >= 1) {
+          outgoingVideo.currentTime = 0;
+        }
+
+        activeHeroSlideIndex = nextHeroSlideIndex;
+        isHeroTransitioning = false;
+        activateHeroSlide();
+      }, slideTransitionDurationMs);
+    });
+  };
+
+  const activateHeroSlide = () => {
+    const activeSlide = heroSlides[activeHeroSlideIndex];
+    const video = activeSlide.querySelector('video');
+
+    if (video) {
+      const handleVideoEnded = () => {
+        video.removeEventListener('error', handleVideoError);
+        advanceHeroSlide();
+      };
+      const handleVideoError = () => {
+        console.error('Could not load the homepage hero video.', video.error);
+        video.removeEventListener('ended', handleVideoEnded);
+        advanceHeroSlide();
+      };
+
+      video.addEventListener('ended', handleVideoEnded, { once: true });
+      video.addEventListener('error', handleVideoError, { once: true });
+      video.play().catch((error) => {
+        console.error('Could not play the homepage hero video.', error);
+        video.removeEventListener('ended', handleVideoEnded);
+        video.removeEventListener('error', handleVideoError);
+        advanceHeroSlide();
+      });
+      return;
+    }
+
+    const image = activeSlide.querySelector('img');
+    if (image && !image.complete) {
+      image.addEventListener('load', activateHeroSlide, { once: true });
+      image.addEventListener('error', () => {
+        console.error('Could not load a homepage hero image.', image.currentSrc);
+        advanceHeroSlide();
+      }, { once: true });
+      return;
+    }
+    if (image && image.naturalWidth === 0) {
+      console.error('Could not load a homepage hero image.', image.currentSrc);
+      advanceHeroSlide();
+      return;
+    }
+
+    const durationMs = Number(activeSlide.dataset.durationMs);
+    if (!Number.isFinite(durationMs) || durationMs <= 0) {
+      console.error('A homepage hero slide duration is invalid.', activeSlide);
+      return;
+    }
+    heroSlideTimeout = window.setTimeout(advanceHeroSlide, durationMs);
+  };
+
+  if (activeHeroSlideIndex < 0) {
+    console.error('The homepage hero has no active slide.');
+  } else {
+    activateHeroSlide();
+  }
+}
+
 const homeScrollCue = document.getElementById('homeScrollCue');
 if (homeScrollCue) {
   const updateScrollCueVisibility = () => {
@@ -182,7 +287,7 @@ if (homeProductsGrid && homeCategoryFilters) {
   };
 
   const readPublishedCatalog = async () => {
-    const response = await fetch('products.html');
+    const response = await fetch('products.html?v=20261217-category-order-pricing');
     if (!response.ok) {
       throw new Error(`Could not load the published catalogue (${response.status}).`);
     }
@@ -411,11 +516,16 @@ const renderManagedCatalog = (products) => {
       description.textContent = product.description || '';
       const price = document.createElement('p');
       price.className = 'product-price';
-      const priceLabel = document.createElement('span');
-      priceLabel.textContent = 'Price';
       const priceValue = document.createElement('strong');
-      priceValue.textContent = Number.isFinite(product.price) ? `₹${product.price}` : 'Price on request';
-      price.append(priceLabel, priceValue);
+      if (Number.isFinite(product.price)) {
+        const priceLabel = document.createElement('span');
+        priceLabel.textContent = 'Price';
+        priceValue.textContent = `₹${product.price}`;
+        price.append(priceLabel, priceValue);
+      } else {
+        priceValue.textContent = 'Enquire for pricing';
+        price.append(priceValue);
+      }
       details.append(serial, name, description, price);
       details.append(createAddToCartButton(product));
       card.append(details);
@@ -553,6 +663,7 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
   const cartStorageKey = 'thangam-order-cart';
   let cart = [];
   let pendingOrderId = '';
+  let pendingOrderTimestamp = '';
 
   try {
     const storedCart = JSON.parse(localStorage.getItem(cartStorageKey) || '[]');
@@ -676,17 +787,23 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
       const name = document.createElement('h3');
       name.textContent = item.name;
       const price = document.createElement('p');
-      price.textContent = item.price === null ? 'Price to be confirmed' : formatCurrency(item.price);
+      price.textContent = item.price === null ? 'Enquire for pricing' : formatCurrency(item.price);
       details.append(productId, name, price);
 
       const actions = document.createElement('div');
       actions.className = 'cart-item-actions';
-      actions.append(
+      const quantityLabel = Object.assign(document.createElement('span'), {
+        className: 'cart-item-quantity-label',
+        textContent: 'Quantity needed'
+      });
+      const quantityControls = document.createElement('div');
+      quantityControls.className = 'cart-item-quantity-controls';
+      quantityControls.append(
         createCartActionButton('decrease', item.id, 'Decrease quantity'),
         Object.assign(document.createElement('span'), { className: 'cart-item-quantity', textContent: String(item.quantity) }),
-        createCartActionButton('increase', item.id, 'Increase quantity'),
-        createCartActionButton('remove', item.id, 'Remove product')
+        createCartActionButton('increase', item.id, 'Increase quantity')
       );
+      actions.append(quantityLabel, quantityControls, createCartActionButton('remove', item.id, 'Remove product'));
 
       if (item.image) {
         const image = document.createElement('img');
@@ -704,7 +821,7 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
 
     const knownTotal = cart.length && cart.every((item) => Number.isFinite(item.price));
     const total = knownTotal ? cart.reduce((sum, item) => sum + item.price * item.quantity, 0) : null;
-    cartTotalNode.textContent = total === null ? 'Price on request' : formatCurrency(total);
+    cartTotalNode.textContent = total === null ? 'Enquire for pricing' : formatCurrency(total);
     orderForm.querySelector('.order-submit').disabled = cart.length === 0;
   };
 
@@ -819,11 +936,24 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
 
     const formData = new FormData(orderForm);
     const orderDate = new Date();
-    const dateStamp = orderDate.toISOString().slice(0, 10).replace(/-/g, '');
+    const orderDateParts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(orderDate).map(({ type, value }) => [type, value]));
+    const dateStamp = `${orderDateParts.year}${orderDateParts.month}${orderDateParts.day}`;
+    const timeStamp = `${orderDateParts.hour}${orderDateParts.minute}${orderDateParts.second}`;
+    const orderTimestamp = pendingOrderTimestamp ||
+      `${orderDateParts.day}/${orderDateParts.month}/${orderDateParts.year} ${orderDateParts.hour}:${orderDateParts.minute}:${orderDateParts.second} IST`;
     const randomValue = window.crypto?.randomUUID?.() ||
       Math.random().toString(36).slice(2, 14).padEnd(12, '0');
     const randomStamp = randomValue.replace(/-/g, '').slice(0, 12).toUpperCase();
-    const orderId = pendingOrderId || `THG-${dateStamp}-${randomStamp}`;
+    const orderId = pendingOrderId || `THG-${dateStamp}-${timeStamp}-${randomStamp}`;
     const knownTotal = cart.every((item) => Number.isFinite(item.price));
     const total = knownTotal ? cart.reduce((sum, item) => sum + item.price * item.quantity, 0) : null;
     const deliveryMethod = formData.get('deliveryMethod');
@@ -846,14 +976,15 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
     }
 
     const itemLines = cart.map((item, index) => {
-      const rate = item.price === null ? 'To be confirmed' : formatCurrency(item.price);
-      const amount = item.price === null ? 'To be confirmed' : formatCurrency(item.price * item.quantity);
-      const itemLine = `${index + 1}. ${item.id} - ${item.name} | Qty: ${item.quantity} | Rate: ${rate} | Amount: ${amount}`;
+      const rate = item.price === null ? 'Enquire for pricing' : formatCurrency(item.price);
+      const amount = item.price === null ? 'Enquire for pricing' : formatCurrency(item.price * item.quantity);
+      const itemLine = `${index + 1}. Product ID: ${item.id} - ${item.name} | Quantity needed: ${item.quantity} | Rate: ${rate} | Amount: ${amount}`;
       return item.image ? `${itemLine}\nImage: ${item.image}` : itemLine;
     });
     const message = [
       `THANGAM PHOTO FRAMES & GIFTS - ORDER REQUEST`,
       `Order ID: ${orderId}`,
+      `Order placed: ${orderTimestamp}`,
       `Customer name: ${formData.get('customerName')}`,
       `Mobile: ${formData.get('customerMobile')}`,
       `Delivery method: ${deliveryMethod}`,
@@ -862,7 +993,7 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
       'PRODUCTS',
       ...itemLines,
       '',
-      `Total: ${total === null ? 'To be confirmed (prices pending)' : formatCurrency(total)}`
+      `Total: ${total === null ? 'Enquire for pricing' : formatCurrency(total)}`
     ].join('\n');
     const whatsappUrl = `https://wa.me/919789707615?text=${encodeURIComponent(message)}`;
     const attachmentInput = orderForm.querySelector('input[name="attachment"]');
@@ -925,6 +1056,7 @@ if (cartToggle && cartOverlay && cartItemsNode && cartCountNode && cartTotalNode
 
       try {
         pendingOrderId = orderId;
+        pendingOrderTimestamp = orderTimestamp;
         if (attachmentFile) {
           payload.attachment = {
             fileName: attachmentFile.name.replace(/[^\w.-]+/g, '_').slice(0, 120),
